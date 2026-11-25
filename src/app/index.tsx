@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { AchievementToast } from "../components/AchievementToast";
 import { AgendaView } from "../components/AgendaView";
