@@ -40,14 +40,14 @@ import {
 import {
   getNewlyUnlockedAchievements,
   materializeAchievements,
-} from "../utils/achievements";
+} from "../services/achievements";
 import {
   canUseRestDay,
   todayKey,
   upsertTodayLog,
   xpForLevel,
   yesterdayKey,
-} from "../utils/dateUtils";
+} from "../services/dateUtils";
 import { hapticLight, hapticSuccess } from "../utils/haptics";
 import {
   cancelAllHabitNotifications,
