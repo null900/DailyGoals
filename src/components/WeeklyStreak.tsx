@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { FontSize, FontWeight } from "../constants/theme";
 import { useStyles, useTheme } from "../hooks/useStyles";
 import { DayLog } from "../types";
-import { lastNDays } from "../utils/dateUtils";
+import { lastNDays } from "../services/dateUtils";
 
 interface WeeklyStreakProps {
   history: DayLog[];
