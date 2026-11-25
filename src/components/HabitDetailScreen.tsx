@@ -14,7 +14,7 @@ import {
 } from "../constants/habitCustomization";
 import { useStyles, useTheme } from "../hooks/useStyles";
 import { Habit, HabitMode, PlanStep } from "../types";
-import { todayKey } from "../utils/dateUtils";
+import { todayKey } from "../services/dateUtils";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { HabitIcon } from "./HabitIcon";
 import { JournalSection } from "./JournalSection";
