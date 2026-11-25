@@ -20,7 +20,7 @@ import {
 } from "../constants/habitCustomization";
 import { useStyles, useTheme } from "../hooks/useStyles";
 import { Habit, UserState } from "../types";
-import { todayKey } from "../utils/dateUtils";
+import { todayKey } from "../services/dateUtils";
 import { parseTime24h } from "../utils/notifications";
 import { validateHabitForm } from "../utils/validation";
 import { HabitIcon } from "./HabitIcon";
