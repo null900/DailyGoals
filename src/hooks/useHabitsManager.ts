@@ -609,14 +609,23 @@ export function useHabitsManager() {
   const handleDecrement = (id: string) => {
     const habit = habits.find((h) => h.id === id);
     if (!habit || habit.type !== "counter") return;
+    const today = todayKey();
     const step = habit.step ?? 1;
     const current = habit.current ?? 0;
     const nextVal = Math.max(0, current - step);
     const wasCompleted = habit.completed;
 
-    const nextHabits = habits.map((h) =>
-      h.id === id ? { ...h, current: nextVal, completed: false } : h,
-    );
+    const nextHabits = habits.map((h) => {
+      if (h.id !== id) return h;
+      const history = (h.completionHistory ?? []).filter((d) => d !== today);
+      return {
+        ...h,
+        current: nextVal,
+        completed: false,
+        lastCompletedDate: undefined,
+        completionHistory: history,
+      };
+    });
     setHabits(nextHabits);
     if (wasCompleted) {
       removeXp(habit.xpReward, nextHabits);
