@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { FontSize, FontWeight } from "../constants/theme";
 import { useStyles, useTheme } from "../hooks/useStyles";
 import { Achievement } from "../types";
-import { ACHIEVEMENT_CATALOG } from "../utils/achievements";
+import { ACHIEVEMENT_CATALOG } from "../services/achievements";
 
 interface AchievementsViewProps {
   unlocked: Achievement[];

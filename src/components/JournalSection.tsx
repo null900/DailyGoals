@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTheme } from "../hooks/useStyles";
 import { Habit, JournalEntry } from "../types";
-import { todayKey } from "../utils/dateUtils";
+import { todayKey } from "../services/dateUtils";
 
 interface JournalSectionProps {
   habit: Habit;
