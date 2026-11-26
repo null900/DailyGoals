@@ -1,5 +1,6 @@
 # DailyGoals — App de Seguimiento de Hábitos y Metas
 
+
 > **Materia:** Gestión de Proyectos de Software  
 > **Institución:** Instituto Tecnológico de Tijuana  
 > **Etapa:** II — Planificación del Proyecto y Prototipado  
