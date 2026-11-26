@@ -5,24 +5,32 @@ import {
   DEFAULT_COLOR_KEY,
   DEFAULT_ICON,
 } from "../constants/habitCustomization";
-import {
-  Achievement,
-  DayLog,
-  Habit,
-  ThemePreference,
-  UserState,
-} from "../types";
+import { getRewardForLevel, ThemeReward } from "../constants/rewards";
 import {
   getNewlyUnlockedAchievements,
   materializeAchievements,
 } from "../services/achievements";
 import {
   canUseRestDay,
+  daysOfWeek,
+  lastNDays,
+  startOfLastWeekKey,
+  startOfWeekKey,
   todayKey,
   upsertTodayLog,
   xpForLevel,
   yesterdayKey,
 } from "../services/dateUtils";
+import {
+  Achievement,
+  AppNotification,
+  DayLog,
+  Habit,
+  JournalEntry,
+  NotificationKind,
+  ThemePreference,
+  UserState,
+} from "../types";
 import { hapticLight, hapticSuccess } from "../utils/haptics";
 import {
   cancelAllHabitNotifications,
@@ -41,6 +49,8 @@ const STORAGE_KEYS = {
   HABITS: "@dailygoals_habits",
   USER: "@dailygoals_user",
 };
+
+const MAX_NOTIFICATIONS = 50;
 
 const DEFAULT_HABITS: Habit[] = [
   {
@@ -112,6 +122,7 @@ const DEFAULT_USER: UserState = {
   history: [],
   lastResetDate: todayKey(),
   achievements: [],
+  notifications: [],
   notificationsEnabled: false,
   notificationHour: 20,
   notificationMinute: 0,
@@ -150,11 +161,16 @@ const sanitizeHabit = (raw: any, index: number): Habit => {
     customDays = [1, 2, 3, 4, 5, 6, 7];
   }
 
+  const validType: Habit["type"] =
+    raw.type === "counter" || raw.type === "timer" || raw.type === "binary"
+      ? raw.type
+      : "binary";
+
   return {
     id: String(raw.id ?? Date.now() + index),
     title: String(raw.title ?? "Hábito").trim(),
     category: raw.category ?? "Salud",
-    type: raw.type ?? "binary",
+    type: validType,
     completed: Boolean(raw.completed),
     xpReward: Number(raw.xpReward) || 20,
     order: typeof raw.order === "number" ? raw.order : index,
@@ -173,23 +189,27 @@ const sanitizeHabit = (raw: any, index: number): Habit => {
     completionHistory: Array.isArray(raw.completionHistory)
       ? raw.completionHistory
       : [],
-    current: raw.type === "counter" ? (raw.current ?? 0) : undefined,
-    goal: raw.type === "counter" ? (raw.goal ?? 100) : undefined,
-    unit: raw.type === "counter" ? (raw.unit ?? "") : undefined,
-    step: raw.type === "counter" ? (raw.step ?? 1) : undefined,
+    current: validType === "counter" ? (raw.current ?? 0) : undefined,
+    goal: validType === "counter" ? (raw.goal ?? 100) : undefined,
+    unit: validType === "counter" ? (raw.unit ?? "") : undefined,
+    step: validType === "counter" ? (raw.step ?? 1) : undefined,
     secondsLeft: raw.secondsLeft ?? undefined,
     totalSeconds: raw.totalSeconds ?? undefined,
     running: Boolean(raw.running),
     startedAt: raw.startedAt ?? undefined,
-    modes: Array.isArray(raw.modes) ? raw.modes : [],
+    modes: Array.isArray(raw.modes)
+      ? raw.modes.filter(
+          (m: string) =>
+            m !== "minVersion" && m !== "resist" && m !== "journal",
+        )
+      : [],
     milestone: raw.milestone ?? undefined,
     planSteps: raw.planSteps ?? undefined,
-    journalEntries: raw.journalEntries ?? undefined,
-    journalHint: raw.journalHint ?? undefined,
-    minVersion: raw.minVersion ?? undefined,
+    journalEntries: Array.isArray(raw.journalEntries)
+      ? raw.journalEntries
+      : undefined,
     reminders: raw.reminders ?? undefined,
     values: raw.values ?? undefined,
-    resist: raw.resist ?? undefined,
     tutorialSeen: Boolean(raw.tutorialSeen),
     pausedUntil: raw.pausedUntil ?? undefined,
     archivedAt: raw.archivedAt ?? undefined,
@@ -218,6 +238,60 @@ const appendTodayHistory = (
   return list.includes(today) ? list : [...list, today];
 };
 
+const removeTodayHistory = (
+  history: string[] | undefined,
+  today: string,
+): string[] => (history ?? []).filter((d) => d !== today);
+
+const applyCompletion = (
+  habit: Habit,
+  nextCompleted: boolean,
+  today: string,
+): Habit => {
+  const history = nextCompleted
+    ? appendTodayHistory(habit.completionHistory, today)
+    : removeTodayHistory(habit.completionHistory, today);
+
+  if (habit.schedule === "times_per_week") {
+    const delta = nextCompleted ? 1 : -1;
+    const completionsThisWeek = Math.max(
+      0,
+      (habit.completionsThisWeek ?? 0) + delta,
+    );
+    const completed = completionsThisWeek >= (habit.targetPerWeek ?? 1);
+    return {
+      ...habit,
+      completionsThisWeek,
+      completed,
+      completionHistory: history,
+      lastCompletedDate: completed ? today : undefined,
+    };
+  }
+
+  return {
+    ...habit,
+    completed: nextCompleted,
+    completionHistory: history,
+    lastCompletedDate: nextCompleted ? today : undefined,
+  };
+};
+
+// Crea una AppNotification con id único y timestamp actual.
+const buildNotification = (
+  kind: NotificationKind,
+  title: string,
+  message: string,
+  actionRoute?: string,
+): AppNotification => ({
+  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  kind,
+  title,
+  message,
+  createdAt: new Date().toISOString(),
+  read: false,
+  actionRoute,
+});
+
 export function useHabitsManager() {
   const [user, setUser] = useState<UserState>(DEFAULT_USER);
   const [habits, setHabits] = useState<Habit[]>(DEFAULT_HABITS);
@@ -228,6 +302,7 @@ export function useHabitsManager() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [levelUpVisible, setLevelUpVisible] = useState(false);
+  const [levelUpReward, setLevelUpReward] = useState<ThemeReward | null>(null);
   const [focusHabit, setFocusHabit] = useState<Habit | null>(null);
   const [counterHabitId, setCounterHabitId] = useState<string | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
@@ -236,11 +311,25 @@ export function useHabitsManager() {
   const [dataModalVisible, setDataModalVisible] = useState(false);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
 
+  const [journalPromptHabitId, setJournalPromptHabitId] = useState<
+    string | null
+  >(null);
+
   const [xpToast, setXpToast] = useState<{
     amount: number;
     key: number;
   } | null>(null);
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bonusClaimedRef = useRef<string | null>(null);
+
+  const journalPromptedRef = useRef<{ date: string; ids: Set<string> }>({
+    date: todayKey(),
+    ids: new Set(),
+  });
+
+  // Ref para evitar generar más de una notificación de "racha en peligro" al día.
+  const streakNotifDateRef = useRef<string | null>(null);
+
   const [newAchievement, setNewAchievement] = useState<Achievement | null>(
     null,
   );
@@ -271,6 +360,9 @@ export function useHabitsManager() {
           loadedUser.customCategories.length === 0
         ) {
           loadedUser.customCategories = DEFAULT_CATEGORIES;
+        }
+        if (!Array.isArray(loadedUser.notifications)) {
+          loadedUser.notifications = [];
         }
 
         const today = todayKey();
@@ -344,29 +436,13 @@ export function useHabitsManager() {
         }
 
         loadedHabits = loadedHabits.map((h) => {
-          if (
-            h.type === "timer" &&
-            h.running &&
-            h.startedAt &&
-            h.secondsLeft !== undefined
-          ) {
-            const elapsed = Math.floor((Date.now() - h.startedAt) / 1000);
-            const remaining = Math.max(0, h.secondsLeft - elapsed);
-            if (remaining === 0) {
-              return {
-                ...h,
-                secondsLeft: 0,
-                running: false,
-                completed: true,
-                startedAt: undefined,
-                lastCompletedDate: today,
-                completionHistory: appendTodayHistory(
-                  h.completionHistory,
-                  today,
-                ),
-              };
-            }
-            return { ...h, secondsLeft: remaining };
+          if (h.type === "timer" && h.running) {
+            return {
+              ...h,
+              secondsLeft: h.totalSeconds ?? h.secondsLeft,
+              running: false,
+              startedAt: undefined,
+            };
           }
           return h;
         });
@@ -415,6 +491,23 @@ export function useHabitsManager() {
     });
   }, [user, isLoaded]);
 
+  // Helper interno: añade una notificación a la bandeja (máx 50, al inicio).
+  const addNotification = (
+    kind: NotificationKind,
+    title: string,
+    message: string,
+    actionRoute?: string,
+  ) => {
+    const notif = buildNotification(kind, title, message, actionRoute);
+    setUser((prev) => {
+      const next = [notif, ...(prev.notifications ?? [])].slice(
+        0,
+        MAX_NOTIFICATIONS,
+      );
+      return { ...prev, notifications: next };
+    });
+  };
+
   useEffect(() => {
     if (!isLoaded) return;
     const newIds = getNewlyUnlockedAchievements(user, habits);
@@ -426,6 +519,15 @@ export function useHabitsManager() {
       }));
       setNewAchievement(newAchvs[0]);
       hapticSuccess();
+      // Registrar cada logro desbloqueado en la bandeja.
+      newAchvs.forEach((a) => {
+        addNotification(
+          "achievement",
+          "¡Logro desbloqueado!",
+          a.title,
+          "achievements",
+        );
+      });
     }
   }, [habits, user.level, user.streak, user.totalXp, isLoaded]);
 
@@ -442,16 +544,29 @@ export function useHabitsManager() {
       totalXp += amount;
       xp += amount;
       let leveledUp = false;
+      let finalLevel = level;
       while (xp >= xpForLevel(level)) {
         xp -= xpForLevel(level);
         level += 1;
+        finalLevel = level;
         leveledUp = true;
       }
       if (leveledUp) {
+        setLevelUpReward(getRewardForLevel(finalLevel));
         setTimeout(() => {
           setLevelUpVisible(true);
           hapticSuccess();
         }, 50);
+        // Registrar subida de nivel en la bandeja.
+        const reward = getRewardForLevel(finalLevel);
+        addNotification(
+          "levelUp",
+          "Subida de nivel",
+          reward
+            ? `Alcanzaste el Nivel ${finalLevel} y desbloqueaste "${reward.title}".`
+            : `Alcanzaste el Nivel ${finalLevel}.`,
+          undefined,
+        );
       }
       const todayLog = prev.history.find((h) => h.date === todayKey());
       const activeToday = sourceHabits.filter(isHabitForToday);
@@ -488,15 +603,95 @@ export function useHabitsManager() {
   const checkDailyBonus = (nextHabits: Habit[], currentUser: UserState) => {
     const today = todayKey();
     if (currentUser.lastBonusDate === today) return;
+    if (bonusClaimedRef.current === today) return;
     const activeToday = nextHabits.filter(isHabitForToday);
     if (activeToday.length === 0) return;
     const allDone = activeToday.every((h) => h.completed);
     if (!allDone) return;
+
+    bonusClaimedRef.current = today;
     setTimeout(() => {
       awardXp(50, nextHabits);
       setUser((prev) => ({ ...prev, lastBonusDate: today }));
       hapticSuccess();
+      addNotification(
+        "bonus",
+        "¡Día perfecto!",
+        "Completaste todos tus hábitos de hoy. +50 XP de bono.",
+        undefined,
+      );
     }, 120);
+  };
+
+  const maybeOpenJournalPrompt = (habit: Habit, justCompleted: boolean) => {
+    if (!justCompleted) return;
+    const today = todayKey();
+    if (journalPromptedRef.current.date !== today) {
+      journalPromptedRef.current = { date: today, ids: new Set() };
+    }
+    if (journalPromptedRef.current.ids.has(habit.id)) return;
+    const hasEntryToday = (habit.journalEntries ?? []).some(
+      (e) => e.date === today,
+    );
+    if (hasEntryToday) return;
+    setJournalPromptHabitId(habit.id);
+  };
+
+  const handleSaveJournalEntry = (
+    text: string,
+    mood?: JournalEntry["mood"],
+  ) => {
+    const id = journalPromptHabitId;
+    if (!id) return;
+    const today = todayKey();
+    if (journalPromptedRef.current.date !== today) {
+      journalPromptedRef.current = { date: today, ids: new Set() };
+    }
+    journalPromptedRef.current.ids.add(id);
+
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setJournalPromptHabitId(null);
+      return;
+    }
+    setHabits((prev) =>
+      prev.map((h) =>
+        h.id === id
+          ? {
+              ...h,
+              journalEntries: [
+                { date: today, mood, text: trimmed },
+                ...(h.journalEntries ?? []),
+              ],
+            }
+          : h,
+      ),
+    );
+    setJournalPromptHabitId(null);
+    hapticLight();
+  };
+
+  const handleSkipJournalPrompt = () => {
+    if (journalPromptHabitId) {
+      const today = todayKey();
+      if (journalPromptedRef.current.date !== today) {
+        journalPromptedRef.current = { date: today, ids: new Set() };
+      }
+      journalPromptedRef.current.ids.add(journalPromptHabitId);
+    }
+    setJournalPromptHabitId(null);
+  };
+
+  const handleApplyLevelUpReward = () => {
+    if (levelUpReward) {
+      setUser((prev) => ({
+        ...prev,
+        themePreference: levelUpReward.themeKey,
+      }));
+    }
+    setLevelUpReward(null);
+    setLevelUpVisible(false);
+    hapticSuccess();
   };
 
   const toggleHabit = (id: string) => {
@@ -508,33 +703,15 @@ export function useHabitsManager() {
       setFocusHabit(habit);
       return;
     }
+    if (habit.type === "counter" && !habit.completed) {
+      setCounterHabitId(habit.id);
+      return;
+    }
     const nextCompleted = !habit.completed;
 
-    const nextHabits = habits.map((h) => {
-      if (h.id !== id) return h;
-      const newCompletions =
-        h.schedule === "times_per_week"
-          ? (h.completionsThisWeek ?? 0) + (nextCompleted ? 1 : -1)
-          : h.completionsThisWeek;
-      const weeklyGoalMet =
-        h.schedule === "times_per_week" &&
-        (newCompletions ?? 0) >= (h.targetPerWeek ?? 1);
-
-      const history = nextCompleted
-        ? appendTodayHistory(h.completionHistory, today)
-        : (h.completionHistory ?? []).filter((d) => d !== today);
-
-      return {
-        ...h,
-        completed:
-          h.schedule === "times_per_week" ? weeklyGoalMet : nextCompleted,
-        completionsThisWeek: Math.max(0, newCompletions ?? 0),
-        running: false,
-        startedAt: undefined,
-        lastCompletedDate: nextCompleted ? today : undefined,
-        completionHistory: history,
-      };
-    });
+    const nextHabits = habits.map((h) =>
+      h.id === id ? applyCompletion(h, nextCompleted, today) : h,
+    );
 
     setHabits(nextHabits);
 
@@ -542,36 +719,10 @@ export function useHabitsManager() {
       awardXp(habit.xpReward, nextHabits);
       cancelStreakWarning().catch(() => {});
       checkDailyBonus(nextHabits, user);
+      maybeOpenJournalPrompt(habit, true);
     } else {
       removeXp(habit.xpReward, nextHabits);
     }
-  };
-
-  const handleCompleteMini = (id: string) => {
-    const habit = habits.find((h) => h.id === id);
-    if (!habit || habit.completed) return;
-    if (habit.minVersion === undefined) return;
-
-    const today = todayKey();
-    const xpMini = Math.floor(habit.xpReward / 2);
-
-    const nextHabits = habits.map((h) => {
-      if (h.id !== id) return h;
-      return {
-        ...h,
-        completed: true,
-        lastCompletedDate: today,
-        running: false,
-        startedAt: undefined,
-        completionHistory: appendTodayHistory(h.completionHistory, today),
-      };
-    });
-
-    setHabits(nextHabits);
-    awardXp(xpMini, nextHabits);
-    cancelStreakWarning().catch(() => {});
-    checkDailyBonus(nextHabits, user);
-    setDetailHabitId(null);
   };
 
   const handleIncrement = (id: string) => {
@@ -586,23 +737,22 @@ export function useHabitsManager() {
 
     const nextHabits = habits.map((h) => {
       if (h.id !== id) return h;
-      return {
-        ...h,
-        current: nextVal,
-        completed: isDone,
-        lastCompletedDate: isDone ? today : h.lastCompletedDate,
-        completionHistory: isDone
-          ? appendTodayHistory(h.completionHistory, today)
-          : h.completionHistory,
-      };
+      const withProgress: Habit = { ...h, current: nextVal };
+      if (isDone && !h.completed) {
+        return applyCompletion(withProgress, true, today);
+      }
+      if (!isDone && h.completed) {
+        return applyCompletion(withProgress, false, today);
+      }
+      return withProgress;
     });
 
     setHabits(nextHabits);
     hapticLight();
     if (isDone && !habit.completed) {
-      awardXp(habit.xpReward, nextHabits);
       cancelStreakWarning().catch(() => {});
       checkDailyBonus(nextHabits, user);
+      maybeOpenJournalPrompt(habit, true);
     }
   };
 
@@ -617,14 +767,11 @@ export function useHabitsManager() {
 
     const nextHabits = habits.map((h) => {
       if (h.id !== id) return h;
-      const history = (h.completionHistory ?? []).filter((d) => d !== today);
-      return {
-        ...h,
-        current: nextVal,
-        completed: false,
-        lastCompletedDate: undefined,
-        completionHistory: history,
-      };
+      const withProgress: Habit = { ...h, current: nextVal };
+      if (wasCompleted) {
+        return applyCompletion(withProgress, false, today);
+      }
+      return withProgress;
     });
     setHabits(nextHabits);
     if (wasCompleted) {
@@ -635,25 +782,15 @@ export function useHabitsManager() {
 
   const handleCounterComplete = (id: string) => {
     const habit = habits.find((h) => h.id === id);
-    if (!habit || habit.completed) {
+    if (!habit) {
       setCounterHabitId(null);
       return;
     }
-    const today = todayKey();
-    const nextHabits = habits.map((h) => {
-      if (h.id !== id) return h;
-      return {
-        ...h,
-        current: h.goal ?? h.current,
-        completed: true,
-        lastCompletedDate: today,
-        completionHistory: appendTodayHistory(h.completionHistory, today),
-      };
-    });
-    setHabits(nextHabits);
-    awardXp(habit.xpReward, nextHabits);
-    cancelStreakWarning().catch(() => {});
-    checkDailyBonus(nextHabits, user);
+    if (!habit.completed) {
+      setCounterHabitId(null);
+      return;
+    }
+    awardXp(habit.xpReward, habits);
     setCounterHabitId(null);
   };
 
@@ -704,18 +841,12 @@ export function useHabitsManager() {
     const today = todayKey();
     const nextHabits = habits.map((h) => {
       if (h.id !== id) return h;
+      const applied = applyCompletion(h, true, today);
       return {
-        ...h,
-        completed: true,
+        ...applied,
         running: false,
         startedAt: undefined,
         secondsLeft: 0,
-        lastCompletedDate: today,
-        completionsThisWeek:
-          h.schedule === "times_per_week"
-            ? (h.completionsThisWeek ?? 0) + 1
-            : h.completionsThisWeek,
-        completionHistory: appendTodayHistory(h.completionHistory, today),
       };
     });
     setHabits(nextHabits);
@@ -723,6 +854,7 @@ export function useHabitsManager() {
       awardXp(habit.xpReward, nextHabits);
       cancelStreakWarning().catch(() => {});
       checkDailyBonus(nextHabits, user);
+      maybeOpenJournalPrompt(habit, true);
     }
     setFocusHabit(null);
   };
@@ -831,6 +963,17 @@ export function useHabitsManager() {
     const completedToday = activeToday.filter((h) => h.completed).length;
     if (completedToday === 0 && activeToday.length > 0 && !isTodayRestDay) {
       scheduleStreakWarning().catch(() => {});
+      // Notificación interna de racha en peligro (máx 1 al día).
+      const today = todayKey();
+      if (streakNotifDateRef.current !== today) {
+        streakNotifDateRef.current = today;
+        addNotification(
+          "streak",
+          "Racha en peligro",
+          "Aún no has completado ningún hábito hoy. ¡Mantén tu racha!",
+          undefined,
+        );
+      }
     } else {
       cancelStreakWarning().catch(() => {});
     }
@@ -855,6 +998,12 @@ export function useHabitsManager() {
         await scheduleHabitNotification(h);
       }
     }
+    addNotification(
+      "system",
+      "Datos importados",
+      `Se importaron ${mergedHabits.length} hábitos correctamente.`,
+      undefined,
+    );
   };
 
   const handleFinishOnboarding = (name: string) => {
@@ -908,13 +1057,41 @@ export function useHabitsManager() {
         ...DEFAULT_USER,
         onboardingDone: true,
         userName: user.userName,
-        themePreference: user.themePreference,
+        themePreference: "system",
         customCategories: user.customCategories,
+        notifications: [],
       });
       setSettingsVisible(false);
     } catch {
       setErrorMessage("No se pudo reiniciar el progreso.");
     }
+  };
+
+  // ── Helpers de la bandeja ──
+  const markNotificationRead = (id: string) => {
+    setUser((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) =>
+        n.id === id ? { ...n, read: true } : n,
+      ),
+    }));
+  };
+
+  const markAllNotificationsRead = () => {
+    setUser((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) => ({
+        ...n,
+        read: true,
+      })),
+    }));
+  };
+
+  const clearReadNotifications = () => {
+    setUser((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).filter((n) => !n.read),
+    }));
   };
 
   const todayHabits = useMemo(() => habits.filter(isHabitForToday), [habits]);
@@ -931,6 +1108,101 @@ export function useHabitsManager() {
   }, [todayHabits, selectedCategory]);
 
   const completedCount = todayHabits.filter((h) => h.completed).length;
+  const notifications = user.notifications ?? [];
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  // ═══════════════════════════════════════════════════════
+  // ESTADÍSTICAS — Bloque A
+  // ═══════════════════════════════════════════════════════
+  const stats = useMemo(() => {
+    const today = todayKey();
+    const thisWeekStart = startOfWeekKey();
+    const lastWeekStart = startOfLastWeekKey();
+    const thisWeekDays = daysOfWeek(thisWeekStart);
+    const lastWeekDays = daysOfWeek(lastWeekStart);
+
+    const byDate = new Map(user.history.map((h) => [h.date, h]));
+
+    const sumWeek = (days: string[]) => {
+      let completed = 0;
+      let total = 0;
+      days.forEach((d) => {
+        const log = byDate.get(d);
+        if (log) {
+          completed += log.completed;
+          total += log.total;
+        }
+      });
+      return { completed, total, ratio: total > 0 ? completed / total : 0 };
+    };
+
+    const thisWeek = sumWeek(thisWeekDays);
+    const lastWeek = sumWeek(lastWeekDays);
+
+    // Días de la semana (lunes=0 ... domingo=6) con su % completado
+    // en los últimos 28 días.
+    const last28 = lastNDays(28);
+    const dayBuckets: { completed: number; total: number }[] = Array.from(
+      { length: 7 },
+      () => ({ completed: 0, total: 0 }),
+    );
+    last28.forEach((d) => {
+      const log = byDate.get(d);
+      if (!log || log.total === 0) return;
+      const [y, m, day] = d.split("-").map(Number);
+      const dow = (new Date(y, m - 1, day).getDay() + 6) % 7; // lunes=0
+      dayBuckets[dow].completed += log.completed;
+      dayBuckets[dow].total += log.total;
+    });
+    const dayRatios = dayBuckets.map((b) =>
+      b.total > 0 ? b.completed / b.total : 0,
+    );
+    const bestDayIdx = dayRatios.indexOf(Math.max(...dayRatios));
+    const worstDayIdx = dayRatios.indexOf(Math.min(...dayRatios));
+    const DAY_NAMES = [
+      "lunes",
+      "martes",
+      "miércoles",
+      "jueves",
+      "viernes",
+      "sábado",
+      "domingo",
+    ];
+
+    // Hábito más constante y más abandonado (últimos 28 días).
+    const habitStats = habits
+      .filter((h) => !h.archivedAt)
+      .map((h) => {
+        const history = h.completionHistory ?? [];
+        const count = history.filter((d) => last28.includes(d)).length;
+        return { habit: h, count };
+      })
+      .sort((a, b) => b.count - a.count);
+
+    const mostConsistent = habitStats[0] ?? null;
+    const leastConsistent =
+      habitStats.length > 0 ? habitStats[habitStats.length - 1] : null;
+
+    return {
+      thisWeek,
+      lastWeek,
+      weekDelta: thisWeek.ratio - lastWeek.ratio,
+      bestDay: {
+        index: bestDayIdx,
+        name: DAY_NAMES[bestDayIdx],
+        ratio: dayRatios[bestDayIdx],
+      },
+      worstDay: {
+        index: worstDayIdx,
+        name: DAY_NAMES[worstDayIdx],
+        ratio: dayRatios[worstDayIdx],
+      },
+      mostConsistent,
+      leastConsistent,
+      thisWeekDays,
+      lastWeekDays,
+    };
+  }, [user.history, habits]);
 
   return {
     user,
@@ -946,6 +1218,8 @@ export function useHabitsManager() {
     setEditingHabit,
     levelUpVisible,
     setLevelUpVisible,
+    levelUpReward,
+    handleApplyLevelUpReward,
     focusHabit,
     setFocusHabit,
     counterHabitId,
@@ -958,6 +1232,8 @@ export function useHabitsManager() {
     setDataModalVisible,
     detailHabitId,
     setDetailHabitId,
+    journalPromptHabitId,
+    setJournalPromptHabitId,
     xpToast,
     newAchievement,
     setNewAchievement,
@@ -966,9 +1242,11 @@ export function useHabitsManager() {
     todayHabits,
     filteredHabits,
     completedCount,
+    stats,
     isTodayRestDay,
+    notifications,
+    unreadCount,
     toggleHabit,
-    handleCompleteMini,
     handleIncrement,
     handleDecrement,
     handleCounterComplete,
@@ -977,6 +1255,11 @@ export function useHabitsManager() {
     handleUpdateHabit,
     handleCompleteFocus,
     handleSaveTimerProgress,
+    handleSaveJournalEntry,
+    handleSkipJournalPrompt,
+    markNotificationRead,
+    markAllNotificationsRead,
+    clearReadNotifications,
     moveHabit,
     handleUseRestDay,
     handleNotificationChange,

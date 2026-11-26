@@ -1,15 +1,22 @@
-import { Text, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { FontSize, FontWeight } from "../constants/theme";
 import { useTheme } from "../hooks/useStyles";
-import { DayLog } from "../types";
 import { lastNDays } from "../services/dateUtils";
+import { DayLog } from "../types";
 
 interface HeatmapProps {
   history: DayLog[];
   days?: number;
+  onPressDay?: (date: string, log?: DayLog) => void;
+  selectedDate?: string;
 }
 
-export const Heatmap = ({ history, days = 28 }: HeatmapProps) => {
+export const Heatmap = ({
+  history,
+  days = 28,
+  onPressDay,
+  selectedDate,
+}: HeatmapProps) => {
   const { colors } = useTheme();
   const dates = lastNDays(days);
   const byDate = new Map(history.map((h) => [h.date, h]));
@@ -38,17 +45,32 @@ export const Heatmap = ({ history, days = 28 }: HeatmapProps) => {
         CONSISTENCIA (últimos {days} días)
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {dates.map((d) => (
-          <View
-            key={d}
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 6,
-              backgroundColor: colorFor(byDate.get(d)),
-            }}
-          />
-        ))}
+        {dates.map((d) => {
+          const log = byDate.get(d);
+          const isSelected = selectedDate === d;
+          const cell = (
+            <View
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 6,
+                backgroundColor: colorFor(log),
+                borderWidth: isSelected ? 2 : 0,
+                borderColor: colors.accent,
+              }}
+            />
+          );
+          if (!onPressDay) return <View key={d}>{cell}</View>;
+          return (
+            <TouchableOpacity
+              key={d}
+              activeOpacity={0.7}
+              onPress={() => onPressDay(d, log)}
+            >
+              {cell}
+            </TouchableOpacity>
+          );
+        })}
       </View>
       <View
         style={{

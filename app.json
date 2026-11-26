@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "com.chris.dailygoals",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundColor": "#121218"

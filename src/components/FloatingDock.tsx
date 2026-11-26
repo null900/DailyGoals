@@ -65,7 +65,7 @@ export const FloatingDock = ({
           marginHorizontal: 6,
         }}
       >
-        <UiIcon name="plus" size={24} color="#FFF" />
+        <UiIcon name="plus" size={24} color={colors.onPrimary} />
       </TouchableOpacity>
 
       <DockButton

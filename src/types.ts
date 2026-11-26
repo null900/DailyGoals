@@ -2,14 +2,7 @@
 // MODELO DE DATOS
 // ═══════════════════════════════════════════════════════
 
-export type HabitMode =
-  | "milestone"
-  | "plan"
-  | "journal"
-  | "minVersion"
-  | "reminders"
-  | "values"
-  | "resist";
+export type HabitMode = "milestone" | "plan" | "reminders" | "values";
 
 export interface Milestone {
   text: string;
@@ -44,12 +37,7 @@ export interface ValuesConfig {
   lastValue?: number;
 }
 
-export interface ResistConfig {
-  endHour: number;
-}
-
 export interface Habit {
-  // Identidad
   id: string;
   title: string;
   category: string;
@@ -58,14 +46,11 @@ export interface Habit {
   xpReward: number;
   order: number;
 
-  // Personalización visual
   icon: string;
   iconSet: "fa5" | "mci";
   color: string;
   motivation?: string;
 
-  // Frecuencia
-  // Frecuencia
   schedule:
     | "daily"
     | "weekdays"
@@ -73,45 +58,34 @@ export interface Habit {
     | "custom"
     | "times_per_week"
     | "once";
-  specificDate?: string; // YYYY-MM-DD para hábitos de un solo día
+  specificDate?: string;
   customDays?: number[];
   targetPerWeek?: number;
   completionsThisWeek?: number;
 
-  // Hora y notificación
   scheduledTime?: string;
   notifyAtTime?: boolean;
 
-  // Control una vez al día
   lastCompletedDate?: string;
-
-  // ── NUEVO: historial de fechas completadas ──
   completionHistory?: string[];
 
-  // Counter
   current?: number;
   goal?: number;
   unit?: string;
   step?: number;
 
-  // Timer
   secondsLeft?: number;
   totalSeconds?: number;
   running?: boolean;
   startedAt?: number;
 
-  // Herramientas
   modes: HabitMode[];
   milestone?: Milestone;
   planSteps?: PlanStep[];
   journalEntries?: JournalEntry[];
-  journalHint?: string;
-  minVersion?: number;
   reminders?: RemindersConfig;
   values?: ValuesConfig;
-  resist?: ResistConfig;
 
-  // Estado
   tutorialSeen: boolean;
   pausedUntil?: string;
   archivedAt?: string;
@@ -145,7 +119,38 @@ export interface Achievement {
   unlockedAt?: string;
 }
 
-export type ThemePreference = "system" | "light" | "dark";
+// ═══════════════════════════════════════════════════════
+// NOTIFICACIONES INTERNAS (bandeja de la app)
+// ═══════════════════════════════════════════════════════
+
+export type NotificationKind =
+  | "achievement" // logro desbloqueado
+  | "levelUp" // subida de nivel
+  | "streak" // racha en peligro
+  | "system" // import/export/reset/errores
+  | "bonus"; // bono diario +50 XP
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  message: string;
+  createdAt: string; // ISO string
+  read: boolean;
+  // Ruta opcional a la que navegar al tocar la notificación.
+  // Ej: "habit:<id>", "achievements", "settings". Si no, solo marca leída.
+  actionRoute?: string;
+}
+
+export type ThemePreference =
+  | "system"
+  | "light"
+  | "dark"
+  | "cyberBlue"
+  | "zen"
+  | "forestNight"
+  | "sunset"
+  | "neonPink";
 
 export interface UserState {
   level: number;
@@ -157,6 +162,8 @@ export interface UserState {
   lastResetDate: string;
 
   achievements: Achievement[];
+  // Bandeja de notificaciones internas (últimas N).
+  notifications: AppNotification[];
 
   notificationsEnabled: boolean;
   notificationHour: number;

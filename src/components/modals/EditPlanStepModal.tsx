@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import {
-    Modal,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useTheme } from "../../hooks/useStyles";
 import { PlanStep } from "../../types";
@@ -53,76 +56,87 @@ export const EditPlanStepModal = ({
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
-        <View
-          style={[styles.card, { backgroundColor: colors.surfaceElevated }]}
+        <KeyboardAvoidingView
+          style={styles.kav}
+          behavior={Platform.OS === "android" ? "height" : "padding"}
         >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>
-              Editar paso
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.bgApp }]}
-            >
-              <UiIcon name="close" size={20} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.label, { color: colors.textSecondary }]}>
-            TÍTULO
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.bgApp,
-                color: colors.textPrimary,
-                borderColor: colors.border,
-              },
-            ]}
-            value={title}
-            onChangeText={setTitle}
-          />
-
-          <Text style={[styles.label, { color: colors.textSecondary }]}>
-            FECHA LÍMITE
-          </Text>
-          <DatePickerField
-            value={date}
-            onChange={setDate}
-            placeholder="Sin fecha límite"
-          />
-
-          <Text style={[styles.label, { color: colors.textSecondary }]}>
-            NOTA
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.bgApp,
-                color: colors.textPrimary,
-                borderColor: colors.border,
-              },
-            ]}
-            value={note}
-            onChangeText={setNote}
-            multiline
-          />
-
-          <TouchableOpacity
-            onPress={handleSave}
-            style={[
-              styles.saveBtn,
-              {
-                backgroundColor: colors.primary,
-                borderBottomColor: colors.primaryDark,
-              },
-            ]}
+          <View
+            style={[styles.card, { backgroundColor: colors.surfaceElevated }]}
           >
-            <Text style={styles.saveText}>Guardar cambios</Text>
-          </TouchableOpacity>
-        </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.header}>
+                <Text style={[styles.title, { color: colors.textPrimary }]}>
+                  Editar paso
+                </Text>
+                <TouchableOpacity
+                  onPress={onClose}
+                  style={[styles.closeBtn, { backgroundColor: colors.bgApp }]}
+                >
+                  <UiIcon name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                TÍTULO
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.bgApp,
+                    color: colors.textPrimary,
+                    borderColor: colors.border,
+                  },
+                ]}
+                value={title}
+                onChangeText={setTitle}
+              />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                FECHA LÍMITE
+              </Text>
+              <DatePickerField
+                value={date}
+                onChange={setDate}
+                placeholder="Sin fecha límite"
+              />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                NOTA
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.bgApp,
+                    color: colors.textPrimary,
+                    borderColor: colors.border,
+                  },
+                ]}
+                value={note}
+                onChangeText={setNote}
+                multiline
+              />
+
+              <TouchableOpacity
+                onPress={handleSave}
+                style={[
+                  styles.saveBtn,
+                  {
+                    backgroundColor: colors.primary,
+                    borderBottomColor: colors.primaryDark,
+                  },
+                ]}
+              >
+                <Text style={styles.saveText}>Guardar cambios</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -132,6 +146,9 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.6)",
+  },
+  kav: {
+    flex: 1,
     justifyContent: "flex-end",
   },
   card: {
@@ -139,6 +156,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 16,
     paddingBottom: 30,
+    maxHeight: "90%",
   },
   header: {
     flexDirection: "row",

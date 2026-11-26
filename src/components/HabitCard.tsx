@@ -84,7 +84,7 @@ export const HabitCard = ({
 
   const handleCheckAction = () => {
     if (!canToggle) return;
-    if (habit.type === "counter" && onOpenCounter) {
+    if (habit.type === "counter" && !habit.completed && onOpenCounter) {
       onOpenCounter();
       return;
     }
@@ -409,17 +409,27 @@ export const HabitCard = ({
               {counterText}
             </Text>
           ) : nextStep ? (
-            <Text
-              numberOfLines={1}
+            <View
               style={{
-                fontSize: 10,
-                fontWeight: "600",
-                color: colors.textSecondary,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
                 marginTop: 3,
               }}
             >
-              {nextStep.title}
-            </Text>
+              <UiIcon name="plan" size={11} color={colors.accent} />
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  fontSize: 10,
+                  fontWeight: "700",
+                  color: colors.textPrimary,
+                }}
+              >
+                {nextStep.title}
+              </Text>
+            </View>
           ) : habit.motivation ? (
             <Text
               numberOfLines={1}
@@ -456,17 +466,32 @@ export const HabitCard = ({
             >
               {habit.category}
             </Text>
-            {milestoneDays !== null && (
-              <Text
-                style={{
-                  fontSize: 9,
-                  fontWeight: "700",
-                  color: colors.textSecondary,
-                }}
-              >
-                {milestoneDays}d
-              </Text>
-            )}
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              {planTotal > 0 && (
+                <Text
+                  style={{
+                    fontSize: 9,
+                    fontWeight: "800",
+                    color: colors.accent,
+                  }}
+                >
+                  {planDone}/{planTotal}
+                </Text>
+              )}
+              {milestoneDays !== null && (
+                <Text
+                  style={{
+                    fontSize: 9,
+                    fontWeight: "700",
+                    color: colors.textSecondary,
+                  }}
+                >
+                  {milestoneDays}d
+                </Text>
+              )}
+            </View>
           </View>
         </View>
       </TouchableOpacity>

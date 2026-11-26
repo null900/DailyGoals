@@ -2,7 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -10,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { FontSize, FontWeight, Spacing } from "../constants/theme";
+import { FontSize, Spacing, THEME_META } from "../constants/theme";
 import { useStyles, useTheme } from "../hooks/useStyles";
 import { ThemePreference, UserState } from "../types";
 
@@ -116,15 +118,127 @@ export const SettingsScreen = ({
     );
   };
 
-  const themes: {
-    key: ThemePreference;
+  // Fila de tema reutilizable: swatch + label + estado (check / candado).
+  const ThemeRow = ({
+    keyName,
+    label,
+    preview,
+    isDark,
+    isSystem = false,
+    rewardLevel = 0,
+  }: {
+    keyName?: ThemePreference;
     label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-  }[] = [
-    { key: "system", label: "Sistema", icon: "phone-portrait-outline" },
-    { key: "light", label: "Claro", icon: "sunny-outline" },
-    { key: "dark", label: "Oscuro", icon: "moon-outline" },
-  ];
+    preview?: string;
+    isDark?: boolean;
+    isSystem?: boolean;
+    rewardLevel?: number;
+  }) => {
+    const active = user.themePreference === (keyName ?? "system");
+    const locked = !isSystem && rewardLevel > 0 && user.level < rewardLevel;
+
+    return (
+      <TouchableOpacity
+        disabled={locked}
+        activeOpacity={0.7}
+        onPress={() => {
+          if (locked) return;
+          onUpdateTheme(keyName ?? "system");
+        }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          paddingVertical: 12,
+          paddingHorizontal: 12,
+          borderRadius: 12,
+          backgroundColor: active ? colors.primaryLight : colors.bgApp,
+          borderWidth: 1.5,
+          borderColor: active ? colors.primary : colors.border,
+          opacity: locked ? 0.55 : 1,
+        }}
+      >
+        {/* Swatch / icono */}
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 12,
+            justifyContent: "center",
+            alignItems: "center",
+            backgroundColor: isSystem
+              ? colors.surface
+              : (preview ?? colors.primary),
+            borderWidth: isSystem ? 1.5 : 0,
+            borderColor: colors.border,
+            flexShrink: 0,
+          }}
+        >
+          {isSystem ? (
+            <Ionicons
+              name="phone-portrait-outline"
+              size={18}
+              color={colors.textPrimary}
+            />
+          ) : (
+            <Ionicons
+              name="color-palette"
+              size={18}
+              color={isDark ? "#FFF" : "#0F172A"}
+            />
+          )}
+        </View>
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontSize: 14,
+              fontWeight: "800",
+              color: colors.textPrimary,
+            }}
+          >
+            {label}
+          </Text>
+          {isSystem ? (
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: colors.textSecondary,
+                marginTop: 2,
+              }}
+            >
+              Sigue el tema de tu dispositivo
+            </Text>
+          ) : rewardLevel > 0 ? (
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: locked ? colors.textSecondary : colors.success,
+                marginTop: 2,
+              }}
+            >
+              {locked ? `Nivel ${rewardLevel} requerido` : "Desbloqueado"}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Estado */}
+        {locked ? (
+          <Ionicons name="lock-closed" size={18} color={colors.textSecondary} />
+        ) : active ? (
+          <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
+        ) : (
+          <Ionicons
+            name="ellipse-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <Modal
@@ -133,350 +247,327 @@ export const SettingsScreen = ({
       presentationStyle="pageSheet"
     >
       <SafeAreaView style={s.screen}>
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            paddingHorizontal: Spacing.md,
-            paddingVertical: Spacing.md,
-            backgroundColor: colors.surface,
-            borderBottomWidth: 2,
-            borderBottomColor: colors.border,
-          }}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "android" ? "height" : "padding"}
         >
-          <Text style={s.h2}>Ajustes</Text>
-          <TouchableOpacity
-            onPress={onClose}
-            style={[s.modalCloseBtn, { width: 36, height: 36 }]}
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              paddingHorizontal: Spacing.md,
+              paddingVertical: Spacing.md,
+              backgroundColor: colors.surface,
+              borderBottomWidth: 2,
+              borderBottomColor: colors.border,
+            }}
           >
-            <Ionicons name="close" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={{ padding: Spacing.md, paddingBottom: 60 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text
-            style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
-          >
-            PERFIL
-          </Text>
-          <View style={s.card}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            <Text style={s.h2}>Ajustes</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              style={[s.modalCloseBtn, { width: 36, height: 36 }]}
             >
-              <View
-                style={[
-                  s.btnIcon,
-                  {
-                    width: 36,
-                    height: 36,
-                    backgroundColor: colors.primaryLight,
-                    borderColor: "transparent",
-                  },
-                ]}
-              >
-                <Ionicons name="person" size={18} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.title}>Nombre</Text>
-                {editingName ? (
-                  <TextInput
-                    style={[s.input, { marginTop: 4 }]}
-                    value={nameDraft}
-                    onChangeText={setNameDraft}
-                    autoFocus
-                    maxLength={30}
-                  />
-                ) : (
-                  <Text style={s.subtitle}>{user.userName}</Text>
-                )}
-              </View>
-              {editingName ? (
-                <TouchableOpacity onPress={handleSaveName}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={26}
-                    color={colors.success}
-                  />
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity onPress={() => setEditingName(true)}>
-                  <Ionicons
-                    name="create-outline"
-                    size={22}
-                    color={colors.primary}
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
+              <Ionicons name="close" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
           </View>
 
-          <Text
-            style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
+          <ScrollView
+            contentContainerStyle={{ padding: Spacing.md, paddingBottom: 60 }}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
-            CATEGORÍAS
-          </Text>
-          <View style={s.card}>
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 8,
-                marginBottom: 12,
-              }}
+            <Text
+              style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
             >
-              {user.customCategories.map((cat) => (
+              PERFIL
+            </Text>
+            <View style={s.card}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+              >
                 <View
-                  key={cat}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    paddingLeft: 12,
-                    paddingRight: 8,
-                    paddingVertical: 6,
-                    borderRadius: 10,
-                    backgroundColor: colors.bgApp,
-                    borderWidth: 1.5,
-                    borderColor: colors.border,
-                  }}
+                  style={[
+                    s.btnIcon,
+                    {
+                      width: 36,
+                      height: 36,
+                      backgroundColor: colors.primaryLight,
+                      borderColor: "transparent",
+                    },
+                  ]}
                 >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "700",
-                      color: colors.textPrimary,
-                    }}
-                  >
-                    {cat}
-                  </Text>
-                  {user.customCategories.length > 1 && (
-                    <TouchableOpacity
-                      onPress={() => confirmDeleteCategory(cat)}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    >
-                      <Ionicons
-                        name="close-circle"
-                        size={16}
-                        color={colors.textSecondary}
-                      />
-                    </TouchableOpacity>
+                  <Ionicons name="person" size={18} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>Nombre</Text>
+                  {editingName ? (
+                    <TextInput
+                      style={[s.input, { marginTop: 4 }]}
+                      value={nameDraft}
+                      onChangeText={setNameDraft}
+                      autoFocus
+                      maxLength={30}
+                    />
+                  ) : (
+                    <Text style={s.subtitle}>{user.userName}</Text>
                   )}
                 </View>
-              ))}
+                {editingName ? (
+                  <TouchableOpacity onPress={handleSaveName}>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={26}
+                      color={colors.success}
+                    />
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity onPress={() => setEditingName(true)}>
+                    <Ionicons
+                      name="create-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
 
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TextInput
-                style={[s.input, { flex: 1 }]}
-                placeholder="Nueva categoría..."
-                placeholderTextColor={colors.textSecondary}
-                value={newCat}
-                onChangeText={setNewCat}
-                maxLength={20}
-              />
-              <TouchableOpacity
-                onPress={handleAddCat}
-                style={[
-                  s.btnPrimary,
-                  { paddingHorizontal: 14, paddingVertical: 10 },
-                ]}
+            <Text
+              style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
+            >
+              CATEGORÍAS
+            </Text>
+            <View style={s.card}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  marginBottom: 12,
+                }}
               >
-                <Ionicons name="add" size={20} color="#FFF" />
+                {user.customCategories.map((cat) => (
+                  <View
+                    key={cat}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      paddingLeft: 12,
+                      paddingRight: 8,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      backgroundColor: colors.bgApp,
+                      borderWidth: 1.5,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: colors.textPrimary,
+                      }}
+                    >
+                      {cat}
+                    </Text>
+                    {user.customCategories.length > 1 && (
+                      <TouchableOpacity
+                        onPress={() => confirmDeleteCategory(cat)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <Ionicons
+                          name="close-circle"
+                          size={16}
+                          color={colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TextInput
+                  style={[s.input, { flex: 1 }]}
+                  placeholder="Nueva categoría..."
+                  placeholderTextColor={colors.textSecondary}
+                  value={newCat}
+                  onChangeText={setNewCat}
+                  maxLength={20}
+                />
+                <TouchableOpacity
+                  onPress={handleAddCat}
+                  style={[
+                    s.btnPrimary,
+                    { paddingHorizontal: 14, paddingVertical: 10 },
+                  ]}
+                >
+                  <Ionicons name="add" size={20} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text
+              style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
+            >
+              APARIENCIA
+            </Text>
+            <View style={s.card}>
+              <Text style={[s.title, { marginBottom: 12 }]}>Tema</Text>
+              <View style={{ gap: 8 }}>
+                {/* Sistema (siempre disponible) */}
+                <ThemeRow label="Sistema" isSystem />
+
+                {/* Temas base + recompensa */}
+                {THEME_META.map((meta) => (
+                  <ThemeRow
+                    key={meta.key}
+                    keyName={meta.key}
+                    label={meta.label}
+                    preview={meta.preview}
+                    isDark={meta.isDark}
+                    rewardLevel={meta.rewardLevel}
+                  />
+                ))}
+              </View>
+            </View>
+
+            <Text
+              style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
+            >
+              PREFERENCIAS
+            </Text>
+            <View style={s.card}>
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 4,
+                }}
+                onPress={onOpenNotifications}
+              >
+                <View
+                  style={[
+                    s.btnIcon,
+                    {
+                      width: 36,
+                      height: 36,
+                      backgroundColor: colors.accentLight,
+                      borderColor: "transparent",
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="notifications"
+                    size={18}
+                    color={colors.accent}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>Notificaciones</Text>
+                  <Text style={s.subtitle}>
+                    {user.notificationsEnabled ? "Activadas" : "Desactivadas"}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </TouchableOpacity>
+
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: colors.border,
+                  marginVertical: 12,
+                }}
+              />
+
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 4,
+                }}
+                onPress={onOpenData}
+              >
+                <View
+                  style={[
+                    s.btnIcon,
+                    {
+                      width: 36,
+                      height: 36,
+                      backgroundColor: colors.primaryLight,
+                      borderColor: "transparent",
+                    },
+                  ]}
+                >
+                  <Ionicons name="cloud" size={18} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>Datos</Text>
+                  <Text style={s.subtitle}>Exportar / Importar</Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={colors.textSecondary}
+                />
               </TouchableOpacity>
             </View>
-          </View>
 
-          <Text
-            style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
-          >
-            APARIENCIA
-          </Text>
-          <View style={s.card}>
-            <Text style={[s.title, { marginBottom: 12 }]}>Tema</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {themes.map((t) => {
-                const active = user.themePreference === t.key;
-                return (
-                  <TouchableOpacity
-                    key={t.key}
-                    style={[
-                      s.cardNoMargin,
-                      {
-                        flex: 1,
-                        alignItems: "center",
-                        gap: 6,
-                        paddingVertical: 14,
-                        borderRadius: 12,
-                        borderWidth: 2,
-                        borderBottomWidth: 3,
-                        backgroundColor: active ? colors.primary : colors.bgApp,
-                        borderColor: active
-                          ? colors.primaryDark
-                          : colors.border,
-                      },
-                    ]}
-                    onPress={() => onUpdateTheme(t.key)}
-                  >
-                    <Ionicons
-                      name={t.icon}
-                      size={20}
-                      color={active ? "#FFF" : colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        s.subtitle,
-                        {
-                          fontSize: FontSize.sm,
-                          fontWeight: FontWeight.black,
-                          color: active ? "#FFF" : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {t.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+            <Text
+              style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
+            >
+              ZONA PELIGROSA
+            </Text>
+            <View style={s.card}>
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 4,
+                }}
+                onPress={handleReset}
+              >
+                <View
+                  style={[
+                    s.btnIcon,
+                    {
+                      width: 36,
+                      height: 36,
+                      backgroundColor: colors.dangerLight,
+                      borderColor: "transparent",
+                    },
+                  ]}
+                >
+                  <Ionicons name="trash" size={18} color={colors.danger} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.title, { color: colors.danger }]}>
+                    Reiniciar progreso
+                  </Text>
+                  <Text style={s.subtitle}>Borra todos tus datos</Text>
+                </View>
+              </TouchableOpacity>
             </View>
-          </View>
 
-          <Text
-            style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
-          >
-            PREFERENCIAS
-          </Text>
-          <View style={s.card}>
-            <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingVertical: 4,
-              }}
-              onPress={onOpenNotifications}
+            <Text
+              style={[
+                s.subtitle,
+                { textAlign: "center", marginTop: 30, fontSize: FontSize.sm },
+              ]}
             >
-              <View
-                style={[
-                  s.btnIcon,
-                  {
-                    width: 36,
-                    height: 36,
-                    backgroundColor: colors.accentLight,
-                    borderColor: "transparent",
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="notifications"
-                  size={18}
-                  color={colors.accent}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.title}>Notificaciones</Text>
-                <Text style={s.subtitle}>
-                  {user.notificationsEnabled ? "Activadas" : "Desactivadas"}
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.textSecondary}
-              />
-            </TouchableOpacity>
-
-            <View
-              style={{
-                height: 1,
-                backgroundColor: colors.border,
-                marginVertical: 12,
-              }}
-            />
-
-            <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingVertical: 4,
-              }}
-              onPress={onOpenData}
-            >
-              <View
-                style={[
-                  s.btnIcon,
-                  {
-                    width: 36,
-                    height: 36,
-                    backgroundColor: colors.primaryLight,
-                    borderColor: "transparent",
-                  },
-                ]}
-              >
-                <Ionicons name="cloud" size={18} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.title}>Datos</Text>
-                <Text style={s.subtitle}>Exportar / Importar</Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.textSecondary}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <Text
-            style={[s.sectionTitle, { paddingHorizontal: 4, marginTop: 20 }]}
-          >
-            ZONA PELIGROSA
-          </Text>
-          <View style={s.card}>
-            <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingVertical: 4,
-              }}
-              onPress={handleReset}
-            >
-              <View
-                style={[
-                  s.btnIcon,
-                  {
-                    width: 36,
-                    height: 36,
-                    backgroundColor: colors.dangerLight,
-                    borderColor: "transparent",
-                  },
-                ]}
-              >
-                <Ionicons name="trash" size={18} color={colors.danger} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.title, { color: colors.danger }]}>
-                  Reiniciar progreso
-                </Text>
-                <Text style={s.subtitle}>Borra todos tus datos</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          <Text
-            style={[
-              s.subtitle,
-              { textAlign: "center", marginTop: 30, fontSize: FontSize.sm },
-            ]}
-          >
-            DailyGoals v1.0
-          </Text>
-        </ScrollView>
+              DailyGoals v1.0
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );

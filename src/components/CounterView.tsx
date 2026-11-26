@@ -297,28 +297,6 @@ export const CounterView = ({
               </Text>
             </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            onPress={onComplete}
-            style={{
-              paddingVertical: 12,
-              borderRadius: 12,
-              alignItems: "center",
-              backgroundColor: colors.bgApp,
-              borderWidth: 1.5,
-              borderColor: colors.border,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "700",
-                color: colors.textSecondary,
-              }}
-            >
-              Completar de todas formas
-            </Text>
-          </TouchableOpacity>
         </View>
       )}
     </SafeAreaView>

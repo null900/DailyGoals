@@ -1,8 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ThemedStatusBar } from "../components/ThemedStatusBar";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { ThemePreference } from "../types";
 
@@ -25,7 +25,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider preference={preference}>
       <SafeAreaProvider>
-        <StatusBar style="auto" />
+        <ThemedStatusBar />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
         </Stack>

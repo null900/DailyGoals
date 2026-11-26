@@ -91,13 +91,13 @@ export const CategoryFilters = ({
             <UiIcon
               name={iconName}
               size={13}
-              color={isActive ? "#FFF" : colors.textSecondary}
+              color={isActive ? colors.onPrimary : colors.textSecondary}
             />
             <Text
               style={{
                 fontSize: 12,
                 fontWeight: "800",
-                color: isActive ? "#FFF" : colors.textSecondary,
+                color: isActive ? colors.onPrimary : colors.textSecondary,
               }}
             >
               {cat}

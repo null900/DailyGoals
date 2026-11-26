@@ -3,30 +3,32 @@ import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { AchievementToast } from "../components/AchievementToast";
 import { CategoryFilters } from "../components/CategoryFilters";
 import { CounterView } from "../components/CounterView";
-import { DataManagementModal } from "../components/modals/DataManagementModal";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FloatingDock } from "../components/FloatingDock";
 import { FocusTimerView } from "../components/FocusTimerView";
 import { HabitCard } from "../components/HabitCard";
-import { HabitModal } from "../components/modals/HabitModal";
 import { HeaderStats } from "../components/HeaderStats";
-import { LevelUpModal } from "../components/modals/LevelUpModal";
 import { LoadingState } from "../components/LoadingState";
+import { DataManagementModal } from "../components/modals/DataManagementModal";
+import { HabitModal } from "../components/modals/HabitModal";
+import { JournalPromptModal } from "../components/modals/JournalPromptModal";
+import { LevelUpModal } from "../components/modals/LevelUpModal";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { ProgressRing } from "../components/ProgressRing";
 import { RestDayBanner } from "../components/RestDayBanner";
-import { Onboarding } from "../screens/Onboarding";
-import { HabitDetailScreen } from "../screens/HabitDetailScreen";
-import { SettingsScreen } from "../screens/SettingsScreen";
-import { StatsView } from "../views/StatsView";
-import { AgendaView } from "../views/AgendaView";
 import { UiIcon } from "../components/UiIcon";
 import { XpToast } from "../components/XpToast";
 import { ThemeProvider } from "../contexts/ThemeContext";
-import { useStyles, useTheme } from "../hooks/useStyles";
-import { Habit, ThemePreference } from "../types";
-import { xpForLevel, todayKey } from "../services/dateUtils";
 import { useHabitsManager } from "../hooks/useHabitsManager";
+import { useStyles, useTheme } from "../hooks/useStyles";
+import { HabitDetailScreen } from "../screens/HabitDetailScreen";
+import { NotificationsScreen } from "../screens/NotificationsScreen";
+import { Onboarding } from "../screens/Onboarding";
+import { SettingsScreen } from "../screens/SettingsScreen";
+import { todayKey, xpForLevel } from "../services/dateUtils";
+import { Habit } from "../types";
+import { AgendaView } from "../views/AgendaView";
+import { StatsView } from "../views/StatsView";
 
 export default function HomeScreen() {
   const [habitsLayout, setHabitsLayout] = useState<"list" | "agenda">("list");
@@ -50,7 +52,11 @@ export default function HomeScreen() {
 
   return (
     <ThemeProvider preference={manager.user.themePreference}>
-      <HomeContent habitsLayout={habitsLayout} setHabitsLayout={setHabitsLayout} {...manager} />
+      <HomeContent
+        habitsLayout={habitsLayout}
+        setHabitsLayout={setHabitsLayout}
+        {...manager}
+      />
     </ThemeProvider>
   );
 }
@@ -75,6 +81,8 @@ function HomeContent(props: any) {
     setEditingHabit,
     levelUpVisible,
     setLevelUpVisible,
+    levelUpReward,
+    handleApplyLevelUpReward,
     focusHabit,
     setFocusHabit,
     counterHabitId,
@@ -87,6 +95,7 @@ function HomeContent(props: any) {
     setDataModalVisible,
     detailHabitId,
     setDetailHabitId,
+    journalPromptHabitId,
     xpToast,
     newAchievement,
     setNewAchievement,
@@ -95,8 +104,10 @@ function HomeContent(props: any) {
     filteredHabits,
     completedCount,
     isTodayRestDay,
+    stats,
+    notifications,
+    unreadCount,
     toggleHabit,
-    handleCompleteMini,
     handleIncrement,
     handleDecrement,
     handleCounterComplete,
@@ -105,6 +116,11 @@ function HomeContent(props: any) {
     handleUpdateHabit,
     handleCompleteFocus,
     handleSaveTimerProgress,
+    handleSaveJournalEntry,
+    handleSkipJournalPrompt,
+    markNotificationRead,
+    markAllNotificationsRead,
+    clearReadNotifications,
     moveHabit,
     handleUseRestDay,
     handleNotificationChange,
@@ -119,6 +135,9 @@ function HomeContent(props: any) {
   const s = useStyles();
   const { colors } = useTheme();
   const today = todayKey();
+
+  // Estado local para la bandeja de notificaciones.
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
 
   const percentage =
     todayHabits.length > 0
@@ -149,6 +168,22 @@ function HomeContent(props: any) {
     ? habits.find((h: Habit) => h.id === counterHabitId)
     : null;
 
+  const journalPromptHabit = journalPromptHabitId
+    ? habits.find((h: Habit) => h.id === journalPromptHabitId)
+    : null;
+
+  // Navegación desde una notificación.
+  const handleNavigateFromNotification = (route: string) => {
+    if (route === "achievements") {
+      setCurrentView("stats");
+    } else if (route === "settings") {
+      setSettingsVisible(true);
+    } else if (route.startsWith("habit:")) {
+      const id = route.slice("habit:".length);
+      setDetailHabitId(id);
+    }
+  };
+
   return (
     <View style={s.screen}>
       <HeaderStats
@@ -159,6 +194,8 @@ function HomeContent(props: any) {
         streak={user.streak}
         completedToday={completedCount}
         totalToday={todayHabits.length}
+        unreadNotifications={unreadCount}
+        onOpenNotifications={() => setNotificationsVisible(true)}
         onOpenSettings={() => setSettingsVisible(true)}
       />
 
@@ -313,7 +350,9 @@ function HomeContent(props: any) {
                     fontSize: 12,
                     fontWeight: "800",
                     color:
-                      habitsLayout === "list" ? "#FFF" : colors.textSecondary,
+                      habitsLayout === "list"
+                        ? colors.onPrimary
+                        : colors.textSecondary,
                   }}
                 >
                   Objetivos
@@ -336,7 +375,9 @@ function HomeContent(props: any) {
                     fontSize: 12,
                     fontWeight: "800",
                     color:
-                      habitsLayout === "agenda" ? "#FFF" : colors.textSecondary,
+                      habitsLayout === "agenda"
+                        ? colors.onPrimary
+                        : colors.textSecondary,
                   }}
                 >
                   Agenda del Día
@@ -467,8 +508,14 @@ function HomeContent(props: any) {
             totalHabits={habits.length}
             history={user.history}
             achievements={user.achievements}
-            onOpenNotifications={() => setNotificationSettingsVisible(true)}
+            stats={stats}
+            habits={habits}
+            todayHabits={todayHabits}
+            restDayAvailable={user.restDayAvailable}
+            lastRestDayDate={user.lastRestDayDate}
+            onOpenNotifications={() => setNotificationsVisible(true)}
             onOpenData={() => setDataModalVisible(true)}
+            onPressHabit={(id) => setDetailHabitId(id)}
           />
         )}
       </ScrollView>
@@ -497,12 +544,19 @@ function HomeContent(props: any) {
                 habit={habit}
                 onClose={() => setDetailHabitId(null)}
                 onToggle={() => toggleHabit(habit.id)}
-                onCompleteMini={() => handleCompleteMini(habit.id)}
                 onEdit={() => {
                   setEditingHabit(habit);
                   setModalVisible(true);
                 }}
                 onUpdate={handleUpdateHabit}
+                onOpenCounter={() => {
+                  setDetailHabitId(null);
+                  setCounterHabitId(habit.id);
+                }}
+                onOpenTimer={() => {
+                  setDetailHabitId(null);
+                  setFocusHabit(habit);
+                }}
               />
             </Modal>
           );
@@ -561,6 +615,8 @@ function HomeContent(props: any) {
       <LevelUpModal
         visible={levelUpVisible}
         level={user.level}
+        reward={levelUpReward}
+        onApply={handleApplyLevelUpReward}
         onClose={() => setLevelUpVisible(false)}
       />
 
@@ -597,6 +653,23 @@ function HomeContent(props: any) {
           />
         )}
       </Modal>
+
+      <JournalPromptModal
+        visible={!!journalPromptHabit}
+        habitTitle={journalPromptHabit?.title ?? ""}
+        onSave={handleSaveJournalEntry}
+        onSkip={handleSkipJournalPrompt}
+      />
+
+      <NotificationsScreen
+        visible={notificationsVisible}
+        notifications={notifications}
+        onClose={() => setNotificationsVisible(false)}
+        onMarkRead={markNotificationRead}
+        onMarkAllRead={markAllNotificationsRead}
+        onClearRead={clearReadNotifications}
+        onNavigate={handleNavigateFromNotification}
+      />
 
       {xpToast && <XpToast key={xpToast.key} amount={xpToast.amount} />}
       {newAchievement && (

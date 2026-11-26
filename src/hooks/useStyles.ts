@@ -108,7 +108,7 @@ export const useStyles = () => {
       borderBottomColor: colors.primaryDark,
     },
     btnPrimaryText: {
-      color: "#FFF",
+      color: colors.onPrimary,
       fontWeight: FontWeight.black,
       fontSize: FontSize.base,
     },
@@ -159,7 +159,7 @@ export const useStyles = () => {
       fontWeight: FontWeight.black,
       color: colors.textSecondary,
     },
-    chipTextActive: { color: "#FFF" },
+    chipTextActive: { color: colors.onPrimary },
 
     // FILTROS (pegados al header)
     filterRow: {

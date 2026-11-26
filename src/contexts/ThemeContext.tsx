@@ -1,6 +1,11 @@
 import { createContext, ReactNode, useContext } from "react";
 import { useColorScheme } from "react-native";
-import { DARK_COLORS, LIGHT_COLORS, ThemeColors } from "../constants/theme";
+import {
+  LIGHT_COLORS,
+  THEME_META,
+  THEME_PALETTES,
+  ThemeColors,
+} from "../constants/theme";
 import { ThemePreference } from "../types";
 
 interface ThemeContextValue {
@@ -23,18 +28,19 @@ interface ThemeProviderProps {
 export const ThemeProvider = ({ preference, children }: ThemeProviderProps) => {
   const systemScheme = useColorScheme();
 
-  const isDark =
-    preference === "dark" ||
-    (preference === "system" && systemScheme === "dark");
+  // Resolver `system` a light/dark según el SO.
+  const resolvedKey: keyof typeof THEME_PALETTES =
+    preference === "system"
+      ? systemScheme === "dark"
+        ? "dark"
+        : "light"
+      : preference;
+
+  const colors = THEME_PALETTES[resolvedKey] ?? LIGHT_COLORS;
+  const isDark = THEME_META.find((t) => t.key === resolvedKey)?.isDark ?? false;
 
   return (
-    <ThemeContext.Provider
-      value={{
-        colors: isDark ? DARK_COLORS : LIGHT_COLORS,
-        isDark,
-        preference,
-      }}
-    >
+    <ThemeContext.Provider value={{ colors, isDark, preference }}>
       {children}
     </ThemeContext.Provider>
   );

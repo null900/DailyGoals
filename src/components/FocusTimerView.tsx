@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { FontSize, FontWeight } from "../constants/theme";
@@ -68,6 +68,24 @@ export const FocusTimerView = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
+
+  // #5 (Opción 2): si la app pasa a background/inactive mientras corre,
+  // la sesión se cancela. El usuario debe empezar de cero.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "background" || nextState === "inactive") {
+        if (running) {
+          setRunning(false);
+          setFinished(false);
+          setSecondsLeft(totalSeconds);
+          startedAtRef.current = null;
+          onSaveProgress(habit.id, totalSeconds, false);
+        }
+      }
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, totalSeconds, habit.id]);
 
   const handleToggle = () => {
     if (finished) return;

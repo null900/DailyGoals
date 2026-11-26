@@ -23,7 +23,10 @@ export const lastNDays = (n: number): string[] => {
   return out;
 };
 
-export const xpForLevel = (level: number): number => 100 + (level - 1) * 50;
+//export const xpForLevel = (level: number): number => 100 + (level - 1) * 50;
+export const xpForLevel = (level: number): number => {
+  return 10;
+};
 
 export const upsertTodayLog = (
   history: DayLog[],
@@ -63,4 +66,38 @@ export const canUseRestDay = (lastRestDayDate: string | null): boolean => {
     (today.getTime() - last.getTime()) / (1000 * 60 * 60 * 24),
   );
   return diffDays >= 7;
+};
+
+// ═══════════════════════════════════════════════════════
+// SEMANA (lunes a domingo)
+// ═══════════════════════════════════════════════════════
+
+// Devuelve el lunes de la semana de `date` (YYYY-MM-DD).
+export const startOfWeekKey = (date: Date = new Date()): string => {
+  const d = new Date(date);
+  const day = d.getDay(); // 0=domingo, 1=lunes...
+  const diff = day === 0 ? -6 : 1 - day; // mover al lunes
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return todayKey(d);
+};
+
+// Devuelve el lunes de la semana pasada (YYYY-MM-DD).
+export const startOfLastWeekKey = (date: Date = new Date()): string => {
+  const d = new Date(date);
+  d.setDate(d.getDate() - 7);
+  return startOfWeekKey(d);
+};
+
+// Devuelve los 7 días (YYYY-MM-DD) de la semana que empieza en `mondayKey`.
+export const daysOfWeek = (mondayKey: string): string[] => {
+  const [y, m, d] = mondayKey.split("-").map(Number);
+  const base = new Date(y, m - 1, d);
+  const out: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(base);
+    cur.setDate(base.getDate() + i);
+    out.push(todayKey(cur));
+  }
+  return out;
 };

@@ -1,17 +1,23 @@
-import { Text, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { FontSize, FontWeight } from "../constants/theme";
 import { useStyles, useTheme } from "../hooks/useStyles";
-import { DayLog } from "../types";
 import { lastNDays } from "../services/dateUtils";
+import { DayLog } from "../types";
 
 interface WeeklyStreakProps {
   history: DayLog[];
+  onPressDay?: (date: string, log?: DayLog) => void;
+  selectedDate?: string;
 }
 
 const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
 const mondayIndex = (date: Date) => (date.getDay() + 6) % 7;
 
-export const WeeklyStreak = ({ history }: WeeklyStreakProps) => {
+export const WeeklyStreak = ({
+  history,
+  onPressDay,
+  selectedDate,
+}: WeeklyStreakProps) => {
   const s = useStyles();
   const { colors } = useTheme();
   const last7 = lastNDays(7);
@@ -39,6 +45,7 @@ export const WeeklyStreak = ({ history }: WeeklyStreakProps) => {
           const partial = ratio > 0 && ratio < 1;
           const isRest = item.log?.wasRestDay === true;
           const today = item.date === last7[6];
+          const isSelected = selectedDate === item.date;
 
           const bg = isRest
             ? colors.accentLight
@@ -58,8 +65,8 @@ export const WeeklyStreak = ({ history }: WeeklyStreakProps) => {
                   ? colors.primary
                   : colors.border;
 
-          return (
-            <View key={item.date} style={{ alignItems: "center", gap: 6 }}>
+          const content = (
+            <>
               <View
                 style={{
                   width: 34,
@@ -68,8 +75,8 @@ export const WeeklyStreak = ({ history }: WeeklyStreakProps) => {
                   justifyContent: "center",
                   alignItems: "center",
                   backgroundColor: bg,
-                  borderColor: border,
-                  borderWidth: today ? 3 : 2,
+                  borderColor: isSelected ? colors.accent : border,
+                  borderWidth: isSelected ? 3 : today ? 3 : 2,
                 }}
               >
                 {isRest ? (
@@ -107,12 +114,35 @@ export const WeeklyStreak = ({ history }: WeeklyStreakProps) => {
                 style={{
                   fontSize: FontSize.xs,
                   fontWeight: FontWeight.black,
-                  color: today ? colors.primary : colors.textSecondary,
+                  color: isSelected
+                    ? colors.accent
+                    : today
+                      ? colors.primary
+                      : colors.textSecondary,
                 }}
               >
                 {item.label}
               </Text>
-            </View>
+            </>
+          );
+
+          if (!onPressDay) {
+            return (
+              <View key={item.date} style={{ alignItems: "center", gap: 6 }}>
+                {content}
+              </View>
+            );
+          }
+
+          return (
+            <TouchableOpacity
+              key={item.date}
+              activeOpacity={0.7}
+              onPress={() => onPressDay(item.date, item.log)}
+              style={{ alignItems: "center", gap: 6 }}
+            >
+              {content}
+            </TouchableOpacity>
           );
         })}
       </View>

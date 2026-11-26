@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -33,83 +36,96 @@ export const EditJournalModal = ({
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
-        <View
-          style={[styles.card, { backgroundColor: colors.surfaceElevated }]}
+        <KeyboardAvoidingView
+          style={styles.kav}
+          behavior={Platform.OS === "android" ? "height" : "padding"}
         >
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>
-                Diario
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                Anota cada día cómo te sientes
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.bgApp }]}
-            >
-              <UiIcon name="close" size={20} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
           <View
-            style={{
-              padding: 10,
-              borderRadius: 10,
-              backgroundColor: colors.primaryLight,
-              marginBottom: 12,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-            }}
+            style={[styles.card, { backgroundColor: colors.surfaceElevated }]}
           >
-            <UiIcon name="journal" size={16} color={colors.primary} />
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 11,
-                fontWeight: "600",
-                color: colors.primary,
-                lineHeight: 16,
-              }}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              showsVerticalScrollIndicator={false}
             >
-              Anota cada día cómo te sientes y qué has aprendido. Verás
-              patrones.
-            </Text>
+              <View style={styles.header}>
+                <View>
+                  <Text style={[styles.title, { color: colors.textPrimary }]}>
+                    Diario
+                  </Text>
+                  <Text
+                    style={[styles.subtitle, { color: colors.textSecondary }]}
+                  >
+                    Anota cada día cómo te sientes
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={onClose}
+                  style={[styles.closeBtn, { backgroundColor: colors.bgApp }]}
+                >
+                  <UiIcon name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  backgroundColor: colors.primaryLight,
+                  marginBottom: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <UiIcon name="journal" size={16} color={colors.primary} />
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 11,
+                    fontWeight: "600",
+                    color: colors.primary,
+                    lineHeight: 16,
+                  }}
+                >
+                  Anota cada día cómo te sientes y qué has aprendido. Verás
+                  patrones.
+                </Text>
+              </View>
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                ¿QUÉ PREGUNTA QUIERES VER?
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.bgApp,
+                    color: colors.textPrimary,
+                    borderColor: colors.border,
+                  },
+                ]}
+                value={hint}
+                onChangeText={setHint}
+                placeholder="¿Qué has aprendido hoy?"
+                placeholderTextColor={colors.textSecondary}
+              />
+
+              <TouchableOpacity
+                onPress={() => hint.trim() && onSave(hint.trim())}
+                style={[
+                  styles.saveBtn,
+                  {
+                    backgroundColor: colors.primary,
+                    borderBottomColor: colors.primaryDark,
+                  },
+                ]}
+              >
+                <Text style={styles.saveText}>Activar diario</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
-
-          <Text style={[styles.label, { color: colors.textSecondary }]}>
-            ¿QUÉ PREGUNTA QUIERES VER?
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.bgApp,
-                color: colors.textPrimary,
-                borderColor: colors.border,
-              },
-            ]}
-            value={hint}
-            onChangeText={setHint}
-            placeholder="¿Qué has aprendido hoy?"
-            placeholderTextColor={colors.textSecondary}
-          />
-
-          <TouchableOpacity
-            onPress={() => hint.trim() && onSave(hint.trim())}
-            style={[
-              styles.saveBtn,
-              {
-                backgroundColor: colors.primary,
-                borderBottomColor: colors.primaryDark,
-              },
-            ]}
-          >
-            <Text style={styles.saveText}>Activar diario</Text>
-          </TouchableOpacity>
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -119,6 +135,9 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.6)",
+  },
+  kav: {
+    flex: 1,
     justifyContent: "flex-end",
   },
   card: {
@@ -126,6 +145,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 16,
     paddingBottom: 30,
+    maxHeight: "90%",
   },
   header: {
     flexDirection: "row",

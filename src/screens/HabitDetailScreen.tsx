@@ -8,33 +8,31 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { CollapsibleSection } from "../components/CollapsibleSection";
+import { HabitIcon } from "../components/HabitIcon";
+import { JournalSection } from "../components/JournalSection";
+import { UiIcon } from "../components/UiIcon";
+import { ValuesSection } from "../components/ValuesSection";
+import { AddPlanStepModal } from "../components/modals/AddPlanStepModal";
+import { EditMilestoneModal } from "../components/modals/EditMilestoneModal";
+import { EditPlanStepModal } from "../components/modals/EditPlanStepModal";
+import { EditValuesModal } from "../components/modals/EditValuesModal";
 import {
   getHabitColorHex,
   getHabitColorLight,
 } from "../constants/habitCustomization";
 import { useStyles, useTheme } from "../hooks/useStyles";
-import { Habit, HabitMode, PlanStep } from "../types";
 import { todayKey } from "../services/dateUtils";
-import { CollapsibleSection } from "../components/CollapsibleSection";
-import { HabitIcon } from "../components/HabitIcon";
-import { JournalSection } from "../components/JournalSection";
-import { ResistSection } from "../components/ResistSection";
-import { UiIcon } from "../components/UiIcon";
-import { ValuesSection } from "../components/ValuesSection";
-import { AddPlanStepModal } from "../components/modals/AddPlanStepModal";
-import { EditJournalModal } from "../components/modals/EditJournalModal";
-import { EditMilestoneModal } from "../components/modals/EditMilestoneModal";
-import { EditMinVersionModal } from "../components/modals/EditMinVersionModal";
-import { EditPlanStepModal } from "../components/modals/EditPlanStepModal";
-import { EditValuesModal } from "../components/modals/EditValuesModal";
+import { Habit, HabitMode, PlanStep } from "../types";
 
 interface HabitDetailScreenProps {
   habit: Habit;
   onClose: () => void;
   onToggle: () => void;
-  onCompleteMini: () => void;
   onEdit: () => void;
   onUpdate: (updated: Habit) => void;
+  onOpenCounter: () => void;
+  onOpenTimer: () => void;
 }
 
 const formatShortDate = (s: string) => {
@@ -67,9 +65,10 @@ export const HabitDetailScreen = ({
   habit,
   onClose,
   onToggle,
-  onCompleteMini,
   onEdit,
   onUpdate,
+  onOpenCounter,
+  onOpenTimer,
 }: HabitDetailScreenProps) => {
   const s = useStyles();
   const { colors, isDark } = useTheme();
@@ -81,7 +80,6 @@ export const HabitDetailScreen = ({
   const planDone = habit.planSteps?.filter((st) => st.completed).length ?? 0;
   const planTotal = habit.planSteps?.length ?? 0;
 
-  // Stats reales
   const completionHistory = habit.completionHistory ?? [];
   const totalDays = completionHistory.length;
 
@@ -106,10 +104,7 @@ export const HabitDetailScreen = ({
   const [showEditMilestone, setShowEditMilestone] = useState(false);
   const [showAddPlanStep, setShowAddPlanStep] = useState(false);
   const [editingStep, setEditingStep] = useState<PlanStep | null>(null);
-  const [showEditMinVersion, setShowEditMinVersion] = useState(false);
-  const [showEditJournal, setShowEditJournal] = useState(false);
   const [showEditValues, setShowEditValues] = useState(false);
-  const [journalForceOpen, setJournalForceOpen] = useState(false);
 
   const updateHabit = (patch: Partial<Habit>) => {
     onUpdate({ ...habit, ...patch });
@@ -120,15 +115,7 @@ export const HabitDetailScreen = ({
     setTimeout(() => {
       if (mode === "milestone") setShowEditMilestone(true);
       else if (mode === "plan") setShowAddPlanStep(true);
-      else if (mode === "minVersion") setShowEditMinVersion(true);
-      else if (mode === "journal") setShowEditJournal(true);
       else if (mode === "values") setShowEditValues(true);
-      else if (mode === "resist") {
-        updateHabit({
-          modes: [...habit.modes, "resist"],
-          resist: { endHour: 24 },
-        });
-      }
     }, 200);
   };
 
@@ -147,13 +134,7 @@ export const HabitDetailScreen = ({
             };
             if (mode === "milestone") patch.milestone = undefined;
             if (mode === "plan") patch.planSteps = undefined;
-            if (mode === "minVersion") patch.minVersion = undefined;
-            if (mode === "journal") {
-              patch.journalEntries = undefined;
-              patch.journalHint = undefined;
-            }
             if (mode === "values") patch.values = undefined;
-            if (mode === "resist") patch.resist = undefined;
             updateHabit(patch);
           },
         },
@@ -254,26 +235,6 @@ export const HabitDetailScreen = ({
     updateHabit({ planSteps: steps });
   };
 
-  const handleSaveMinVersion = (minutes: number) => {
-    const modes = habit.modes.includes("minVersion")
-      ? habit.modes
-      : [...habit.modes, "minVersion" as HabitMode];
-    updateHabit({ modes, minVersion: minutes });
-    setShowEditMinVersion(false);
-  };
-
-  const handleSaveJournal = (hint: string) => {
-    const modes = habit.modes.includes("journal")
-      ? habit.modes
-      : [...habit.modes, "journal" as HabitMode];
-    updateHabit({
-      modes,
-      journalEntries: habit.journalEntries ?? [],
-      journalHint: hint,
-    });
-    setShowEditJournal(false);
-  };
-
   const handleSaveValues = (unit: string) => {
     const modes = habit.modes.includes("values")
       ? habit.modes
@@ -315,13 +276,7 @@ export const HabitDetailScreen = ({
 
   const allModes: {
     key: HabitMode;
-    iconName:
-      | "milestone"
-      | "plan"
-      | "journal"
-      | "minVersion"
-      | "values"
-      | "resist";
+    iconName: "milestone" | "plan" | "values";
     title: string;
     desc: string;
     color: string;
@@ -341,36 +296,29 @@ export const HabitDetailScreen = ({
       color: colors.primary,
     },
     {
-      key: "journal",
-      iconName: "journal",
-      title: "Bitácora",
-      desc: "Anota avances y cómo te sientes",
-      color: colors.primary,
-    },
-    {
-      key: "minVersion",
-      iconName: "minVersion",
-      title: "Modo rápido",
-      desc: "Versión exprés para días ocupados",
-      color: colors.success,
-    },
-    {
       key: "values",
       iconName: "values",
       title: "Métricas",
       desc: "Registra peso, tiempo o repeticiones",
       color: "#F59E0B",
     },
-    {
-      key: "resist",
-      iconName: "resist",
-      title: "Modo abstinencia",
-      desc: "Resiste tentaciones hasta medianoche",
-      color: colors.danger,
-    },
   ];
 
   const inactiveModes = allModes.filter((m) => !habit.modes.includes(m.key));
+
+  const handleCompleteOrOpen = () => {
+    if (habit.type === "counter") {
+      onClose();
+      onOpenCounter();
+      return;
+    }
+    if (habit.type === "timer") {
+      onClose();
+      onOpenTimer();
+      return;
+    }
+    onToggle();
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgApp }}>
@@ -548,90 +496,54 @@ export const HabitDetailScreen = ({
             </View>
           ) : (
             <TouchableOpacity
-              onPress={onToggle}
+              onPress={handleCompleteOrOpen}
               style={[
                 s.btnPrimary,
                 { backgroundColor: habitColor, borderBottomColor: habitColor },
               ]}
             >
-              <UiIcon name="check" size={20} color="#FFF" />
-              <Text style={s.btnPrimaryText}>
-                Completar · +{habit.xpReward} XP
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {!habit.completed && habit.minVersion !== undefined && (
-            <TouchableOpacity
-              onPress={onCompleteMini}
-              style={{
-                marginTop: 8,
-                padding: 12,
-                borderRadius: 12,
-                backgroundColor: habitColorLight,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <UiIcon name="minVersion" size={14} color={habitColor} />
-              <Text
-                style={{ fontSize: 12, fontWeight: "900", color: habitColor }}
-              >
-                Versión corta {habit.minVersion} min · +
-                {Math.floor(habit.xpReward / 2)} XP
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {habit.modes.includes("journal") && (
-            <TouchableOpacity
-              onPress={() => setJournalForceOpen(true)}
-              activeOpacity={0.9}
-              style={{
-                marginTop: 10,
-                padding: 12,
-                borderRadius: 12,
-                backgroundColor: colors.bgApp,
-                borderWidth: 1.5,
-                borderColor: colors.border,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
-              <UiIcon name="journal" size={16} color={colors.primary} />
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "800",
-                    color: colors.textPrimary,
-                  }}
-                >
-                  Diario de hoy
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 10,
-                    fontWeight: "600",
-                    color: colors.textSecondary,
-                    marginTop: 1,
-                  }}
-                  numberOfLines={1}
-                >
-                  {habit.journalHint || "¿Qué has aprendido hoy?"}
-                </Text>
-              </View>
               <UiIcon
-                name="arrowRight"
-                size={16}
-                color={colors.textSecondary}
+                name={habit.type === "binary" ? "check" : "arrowRight"}
+                size={20}
+                color="#FFF"
               />
+              <Text style={s.btnPrimaryText}>
+                {habit.type === "counter"
+                  ? "Abrir contador"
+                  : habit.type === "timer"
+                    ? "Abrir temporizador"
+                    : `Completar · +${habit.xpReward} XP`}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
+
+        {/* BITÁCORA (siempre visible si hay entradas) */}
+        {(habit.journalEntries ?? []).length > 0 && (
+          <View style={s.card}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                marginBottom: 8,
+              }}
+            >
+              <UiIcon name="journal" size={14} color={colors.primary} />
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "900",
+                  color: colors.textSecondary,
+                  letterSpacing: 0.5,
+                }}
+              >
+                BITÁCORA
+              </Text>
+            </View>
+            <JournalSection habit={habit} />
+          </View>
+        )}
 
         {/* MILESTONE */}
         {habit.modes.includes("milestone") && habit.milestone && (
@@ -967,92 +879,6 @@ export const HabitDetailScreen = ({
           </CollapsibleSection>
         )}
 
-        {/* MIN VERSION */}
-        {habit.modes.includes("minVersion") && (
-          <CollapsibleSection
-            icon="minVersion"
-            iconColor={colors.success}
-            title="Versión corta"
-            summary={`${habit.minVersion} min · +${Math.floor(habit.xpReward / 2)} XP`}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                color: colors.textSecondary,
-                lineHeight: 17,
-                marginTop: 8,
-                marginBottom: 10,
-              }}
-            >
-              Un plan B para días con poco tiempo. Da la mitad de XP pero
-              mantiene la racha.
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowEditMinVersion(true)}
-              style={{
-                paddingVertical: 10,
-                borderRadius: 10,
-                backgroundColor: colors.primaryLight,
-                alignItems: "center",
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "800",
-                  color: colors.primary,
-                }}
-              >
-                Cambiar minutos
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => deactivateMode("minVersion")}
-              style={{ marginTop: 10 }}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: "700",
-                  color: colors.danger,
-                  textAlign: "center",
-                }}
-              >
-                Desactivar herramienta
-              </Text>
-            </TouchableOpacity>
-          </CollapsibleSection>
-        )}
-
-        {/* JOURNAL */}
-        {habit.modes.includes("journal") && (
-          <CollapsibleSection
-            icon="journal"
-            iconColor={colors.primary}
-            title="Diario"
-            summary={`${(habit.journalEntries ?? []).length} entradas`}
-            open={journalForceOpen}
-            onOpenChange={setJournalForceOpen}
-          >
-            <JournalSection habit={habit} onUpdate={onUpdate} />
-            <TouchableOpacity
-              onPress={() => deactivateMode("journal")}
-              style={{ marginTop: 12 }}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: "700",
-                  color: colors.danger,
-                  textAlign: "center",
-                }}
-              >
-                Desactivar herramienta
-              </Text>
-            </TouchableOpacity>
-          </CollapsibleSection>
-        )}
-
         {/* VALUES */}
         {habit.modes.includes("values") && (
           <CollapsibleSection
@@ -1080,34 +906,7 @@ export const HabitDetailScreen = ({
           </CollapsibleSection>
         )}
 
-        {/* RESIST */}
-        {habit.modes.includes("resist") && (
-          <CollapsibleSection
-            icon="resist"
-            iconColor={colors.danger}
-            title="Evitar algo"
-            summary="Cuenta atrás hasta medianoche"
-          >
-            <ResistSection habit={habit} />
-            <TouchableOpacity
-              onPress={() => deactivateMode("resist")}
-              style={{ marginTop: 12 }}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: "700",
-                  color: colors.danger,
-                  textAlign: "center",
-                }}
-              >
-                Desactivar herramienta
-              </Text>
-            </TouchableOpacity>
-          </CollapsibleSection>
-        )}
-
-        {/* BOTÓN ÚNICO PARA HERRAMIENTAS EXTRA (SIN SATURAR) */}
+        {/* BOTÓN ÚNICO PARA HERRAMIENTAS EXTRA */}
         {inactiveModes.length > 0 && (
           <TouchableOpacity
             onPress={() => setToolsSheetVisible(true)}
@@ -1238,18 +1037,6 @@ export const HabitDetailScreen = ({
         step={editingStep}
         onClose={() => setEditingStep(null)}
         onSave={handleEditPlanStep}
-      />
-      <EditMinVersionModal
-        visible={showEditMinVersion}
-        initialMinutes={habit.minVersion ?? 5}
-        onClose={() => setShowEditMinVersion(false)}
-        onSave={handleSaveMinVersion}
-      />
-      <EditJournalModal
-        visible={showEditJournal}
-        initialHint={habit.journalHint ?? "¿Qué has aprendido hoy?"}
-        onClose={() => setShowEditJournal(false)}
-        onSave={handleSaveJournal}
       />
       <EditValuesModal
         visible={showEditValues}
